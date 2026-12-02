@@ -10,6 +10,7 @@ import {
   Moon,
   Download,
   Upload,
+  MapPin,
 } from 'lucide-react';
 import type {
   AppState,
@@ -36,9 +37,10 @@ import { RoutineView } from './components/RoutineView';
 import { TimeBankView } from './components/TimeBankView';
 import { HealthWaterView } from './components/HealthWaterView';
 import { PurchaseAdvisorView } from './components/PurchaseAdvisorView';
+import { CommuteMapView } from './components/CommuteMapView';
 import { ScheduleConfigModal } from './components/ScheduleConfigModal';
 
-type TabId = 'visao' | 'rotina' | 'banco' | 'saude' | 'compras';
+type TabId = 'visao' | 'rotina' | 'banco' | 'saude' | 'compras' | 'trajeto';
 
 const NAV_ITEMS: Array<{
   id: TabId;
@@ -51,6 +53,7 @@ const NAV_ITEMS: Array<{
   { id: 'banco', label: 'Banco de Horas', mobileLabel: 'Banco', icon: CalendarCheck },
   { id: 'saude', label: 'Saúde & Água', mobileLabel: 'Saúde', icon: Droplets },
   { id: 'compras', label: 'Decisor de Compras', mobileLabel: 'Compras', icon: ShoppingBag },
+  { id: 'trajeto', label: 'Trajeto & Mapa', mobileLabel: 'Mapa', icon: MapPin },
 ];
 
 const THEME_STORAGE_KEY = 'cadencia_theme_v1';
@@ -64,6 +67,7 @@ export default function App() {
     return window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark';
   });
   const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [currentTimeStr, setCurrentTimeStr] = useState<string>(() => {
     const now = new Date();
     return `${String(now.getHours()).padStart(2, '0')}:${String(
@@ -71,6 +75,13 @@ export default function App() {
     ).padStart(2, '0')}`;
   });
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const handleQuotaExceeded = () => setQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', handleQuotaExceeded);
+    return () =>
+      window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
+  }, []);
 
   useEffect(() => {
     saveAppState(state);
@@ -276,7 +287,11 @@ export default function App() {
       try {
         const parsed = JSON.parse(String(reader.result)) as AppState;
         if (parsed && parsed.config && Array.isArray(parsed.timeEntries)) {
-          setState(parsed);
+          setState((prev) => ({
+            ...prev,
+            ...parsed,
+            commute: parsed.commute ?? prev.commute,
+          }));
           showNotice('Backup restaurado com sucesso.');
         } else {
           showNotice('Arquivo de backup inválido.');
@@ -384,6 +399,23 @@ export default function App() {
 
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
+        {quotaExceeded && (
+          <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+            <span>
+              Google Maps Platform quota reached. If you are the app owner, visit{' '}
+              <a
+                href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline font-semibold text-amber-950 hover:text-amber-800"
+              >
+                maps developer site
+              </a>{' '}
+              for instructions to update your account.
+            </span>
+          </div>
+        )}
+
         {/* Top Bar (Desktop 64px / Mobile 52px) */}
         <header className="sticky top-0 z-30 h-[52px] lg:h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
@@ -489,13 +521,23 @@ export default function App() {
               onDeletePurchase={handleDeletePurchase}
             />
           )}
+
+          {activeTab === 'trajeto' && (
+            <CommuteMapView
+              commute={state.commute}
+              currentTimeStr={currentTimeStr}
+              onUpdateCommute={(next) =>
+                setState((prev) => ({ ...prev, commute: next }))
+              }
+            />
+          )}
         </main>
       </div>
 
       {/* Mobile Bottom Tab Bar (64px) — combined with 52px top bar = 116px (< 15% of 844px) */}
       <nav
         aria-label="Navegação mobile"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-5 items-center"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-6 items-center"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;

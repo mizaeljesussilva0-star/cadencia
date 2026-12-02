@@ -117,9 +117,30 @@ export interface DailyProgress {
   extraWaterMl: number;
 }
 
+export type TravelModeId = 'DRIVING' | 'WALKING' | 'BICYCLING' | 'TWO_WHEELER' | 'TRANSIT';
+
+export interface SavedLocation {
+  label: string;
+  lat: number;
+  lng: number;
+  placeId?: string;
+  cachedAt: string; // ISO date for 30-day ToS cache compliance
+}
+
+export interface CommuteConfig {
+  home: SavedLocation | null;
+  supermarket: SavedLocation | null;
+  travelMode: TravelModeId;
+  desiredArrivalTime: string; // HH:MM
+  safetyBufferMinutes: number; // e.g. 10 min for parking/prep
+  customSpeedKmh: number; // fallback or user speed override
+  useCustomSpeed: boolean;
+}
+
 export interface AppState {
   config: ScheduleConfig;
   timeEntries: TimeEntry[];
   purchases: PurchaseEvaluation[];
   dailyProgress: DailyProgress;
+  commute: CommuteConfig;
 }

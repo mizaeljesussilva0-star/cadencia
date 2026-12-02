@@ -1,6 +1,7 @@
-import type { AppState, ScheduleConfig, TimeEntry } from '../types';
+import type { AppState, CommuteConfig, ScheduleConfig, TimeEntry } from '../types';
 import { evaluatePurchase } from './purchaseAdvisor';
 import { computeWorkedAndDelta } from './timeBank';
+import { isLocationCacheFresh } from './commutePlanner';
 
 const STORAGE_KEY = 'cadencia_app_state_v1';
 
@@ -36,6 +37,16 @@ export const DEFAULT_CONFIG: ScheduleConfig = {
   workDays: [1, 2, 3, 4, 5],
   monthlySalary: 3800,
   monthlyNonEssentialBudget: 650,
+};
+
+export const DEFAULT_COMMUTE: CommuteConfig = {
+  home: null,
+  supermarket: null,
+  travelMode: 'DRIVING',
+  desiredArrivalTime: '18:30',
+  safetyBufferMinutes: 10,
+  customSpeedKmh: 30,
+  useCustomSpeed: false,
 };
 
 export function createInitialState(): AppState {
@@ -116,6 +127,7 @@ export function createInitialState(): AppState {
       completedDoseIds: [],
       extraWaterMl: 0,
     },
+    commute: DEFAULT_COMMUTE,
   };
 }
 
@@ -137,11 +149,24 @@ export function loadAppState(): AppState {
             extraWaterMl: 0,
           };
 
+    const rawCommute = parsed.commute
+      ? { ...DEFAULT_COMMUTE, ...parsed.commute }
+      : DEFAULT_COMMUTE;
+
+    const commute: CommuteConfig = {
+      ...rawCommute,
+      home: isLocationCacheFresh(rawCommute.home) ? rawCommute.home : null,
+      supermarket: isLocationCacheFresh(rawCommute.supermarket)
+        ? rawCommute.supermarket
+        : null,
+    };
+
     return {
       config: { ...DEFAULT_CONFIG, ...(parsed.config || {}) },
       timeEntries: Array.isArray(parsed.timeEntries) ? parsed.timeEntries : [],
       purchases: Array.isArray(parsed.purchases) ? parsed.purchases : [],
       dailyProgress,
+      commute,
     };
   } catch {
     return createInitialState();
